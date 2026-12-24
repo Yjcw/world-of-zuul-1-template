@@ -182,12 +182,12 @@ public class Game {
     }
 
     /**
-     * 将玩家移入指定房间并输出该房间的完整描述信息.
+     * 将玩家移入指定房间、记录访问历史并输出该房间的完整描述信息.
      *
      * @param nextRoom 玩家即将进入的目标房间.
      */
     public void enterRoom(Room nextRoom) {
-        player.setCurrentRoom(nextRoom);
+        player.moveTo(nextRoom);
         output.println(player.getCurrentRoom().getLongDescription());
     }
 
