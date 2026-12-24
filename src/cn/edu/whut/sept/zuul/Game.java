@@ -4,6 +4,9 @@ import cn.edu.whut.sept.zuul.command.CommandHandler;
 
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -26,6 +29,8 @@ public class Game {
     private final PrintStream output;
     /** 随机数生成器，支持在测试中注入固定种子实现确定性行为. */
     private final Random random;
+    /** 迷宫中所有已创建普通房间的列表，便于遍历查询与随机事件分配. */
+    private final List<Room> rooms;
     /** 当前参与游戏的玩家实体对象. */
     private Player player;
 
@@ -56,13 +61,14 @@ public class Game {
         }
         this.output = output;
         this.random = random;
+        this.rooms = new ArrayList<>();
         this.commandWords = new CommandWords();
         this.parser = new Parser(commandWords, input, output);
         createRooms();
     }
 
     /**
-     * 创建所有房间对象、连接各方向出口并初始化玩家起始位置.
+     * 创建所有房间对象、连接各方向出口、放置主题物品并初始化玩家起始位置.
      */
     private void createRooms() {
         Room outside = new Room("outside the main entrance of the university");
@@ -84,6 +90,29 @@ public class Game {
         lab.setExit("east", office);
 
         office.setExit("west", lab);
+
+        // 在各房间放置具有校园主题感的初始物品（含可拾取物品与不可移动重物）
+        outside.addItem(new Item("map", "a folded campus map", 1, true));
+        outside.addItem(new Item("statue", "a heavy bronze university founder statue", 50, false));
+
+        theater.addItem(new Item("script", "a vintage drama script", 2, true));
+        theater.addItem(new Item("projector", "a bolted-down ceiling projector", 30, false));
+
+        pub.addItem(new Item("mug", "a ceramic campus pub mug", 2, true));
+        pub.addItem(new Item("snack", "a bag of salted pretzels", 1, true));
+
+        lab.addItem(new Item("laptop", "a heavy workstation laptop", 6, true));
+        lab.addItem(new Item("server", "a bolted-down rack server cabinet", 100, false));
+
+        office.addItem(new Item("key", "a silver master office key", 1, true));
+        office.addItem(new Item("textbook", "a thick software engineering textbook", 5, true));
+
+        // 记录所有普通房间，方便后续功能扩展与测试查询
+        rooms.add(outside);
+        rooms.add(theater);
+        rooms.add(pub);
+        rooms.add(lab);
+        rooms.add(office);
 
         // 初始化玩家对象并将其置于大学正门外起点
         this.player = new Player(outside);
@@ -160,6 +189,15 @@ public class Game {
     public void enterRoom(Room nextRoom) {
         player.setCurrentRoom(nextRoom);
         output.println(player.getCurrentRoom().getLongDescription());
+    }
+
+    /**
+     * 获取迷宫中所有普通房间的不可变列表视图.
+     *
+     * @return 不可变的普通房间列表.
+     */
+    public List<Room> getRooms() {
+        return Collections.unmodifiableList(rooms);
     }
 
     /**
