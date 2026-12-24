@@ -1,28 +1,34 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
 /**
  * 表示游戏迷宫中的一个场景房间.
  *
- * <p>每个 {@code Room} 对象包含一段文字描述以及按方向字母序维护的出口映射表，
- * 出口通过方向名称（如 {@code east}、{@code north}、{@code south}、{@code west}）索引至相邻房间。
+ * <p>每个 {@code Room} 对象包含一段文字描述、按方向字母序维护的出口映射表，
+ * 以及可存放任意数量 {@link Item} 物件的物品列表。
  *
  * @author Michael Kölling and David J. Barnes
- * @version 2.0
+ * @version 2.1
  */
 public class Room {
     /** 房间的简短文字描述（例如 “in a computing lab”）. */
     private final String description;
     /** 按方向名称字母顺序存储的出口映射表. */
     private final Map<String, Room> exits;
+    /** 房间内存放的物品集合，支持任意数量物件. */
+    private final List<Item> items;
 
     /**
      * 创建一个具有指定描述的房间实例.
      *
-     * <p>新建房间默认不包含任何出口，需通过 {@link #setExit(String, Room)} 建立连接。
+     * <p>新建房间默认不包含任何出口和物品，需通过 {@link #setExit(String, Room)}
+     * 与 {@link #addItem(Item)} 进行配置。
      *
      * @param description 房间的文字描述信息，不可为 {@code null} 或空白.
      * @throws IllegalArgumentException 当 {@code description} 为 {@code null} 或空白时抛出.
@@ -33,6 +39,7 @@ public class Room {
         }
         this.description = description;
         this.exits = new TreeMap<>();
+        this.items = new ArrayList<>();
     }
 
     /**
@@ -53,6 +60,98 @@ public class Room {
     }
 
     /**
+     * 向当前房间添加一件物品.
+     *
+     * @param item 待放入房间的 {@link Item} 对象，不可为 {@code null}.
+     * @throws IllegalArgumentException 当 {@code item} 为 {@code null} 时抛出.
+     */
+    public void addItem(Item item) {
+        if (item == null) {
+            throw new IllegalArgumentException("Item must not be null.");
+        }
+        items.add(item);
+    }
+
+    /**
+     * 按物品名称从当前房间移除并返回第一件匹配的物品（忽略大小写）.
+     *
+     * @param itemName 待移除的物品名称.
+     * @return 被移除的 {@link Item} 实例；若房间中不存在该名称的物品则返回 {@code null}.
+     */
+    public Item removeItem(String itemName) {
+        if (itemName == null || itemName.isBlank()) {
+            return null;
+        }
+        Iterator<Item> iterator = items.iterator();
+        while (iterator.hasNext()) {
+            Item item = iterator.next();
+            if (item.getName().equalsIgnoreCase(itemName)) {
+                iterator.remove();
+                return item;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 按物品名称查找当前房间中的物品（不移除，忽略大小写）.
+     *
+     * @param itemName 待查找的物品名称.
+     * @return 匹配的 {@link Item} 实例；若不存在则返回 {@code null}.
+     */
+    public Item getItem(String itemName) {
+        if (itemName == null || itemName.isBlank()) {
+            return null;
+        }
+        for (Item item : items) {
+            if (item.getName().equalsIgnoreCase(itemName)) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 获取当前房间内全部物品的不可变列表视图.
+     *
+     * @return 包含房间内全部 {@link Item} 的不可变列表.
+     */
+    public List<Item> getItems() {
+        return Collections.unmodifiableList(items);
+    }
+
+    /**
+     * 计算当前房间内所有物品的总重量.
+     *
+     * @return 房间内全部物品重量之和；无物品时返回 {@code 0}.
+     */
+    public int getTotalItemWeight() {
+        int totalWeight = 0;
+        for (Item item : items) {
+            totalWeight += item.getWeight();
+        }
+        return totalWeight;
+    }
+
+    /**
+     * 生成当前房间内全部物品的格式化文字描述.
+     *
+     * @return 若无物品则返回 {@code "Items: none"}，否则列出全部物品及其总重量.
+     */
+    public String getItemsDescription() {
+        if (items.isEmpty()) {
+            return "Items: none";
+        }
+        StringBuilder builder = new StringBuilder("Items (total weight: ")
+                .append(getTotalItemWeight())
+                .append("):");
+        for (Item item : items) {
+            builder.append("\n  - ").append(item);
+        }
+        return builder.toString();
+    }
+
+    /**
      * 获取房间的简短描述文本.
      *
      * @return 构造房间时传入的简短描述字符串.
@@ -62,12 +161,12 @@ public class Room {
     }
 
     /**
-     * 获取包含当前位置说明与按字母序排列的可用出口列表的完整房间描述.
+     * 获取包含当前位置说明、可用出口列表以及房间内全部物品的完整描述.
      *
      * @return 格式化的多行房间描述字符串，便于直接向玩家展示.
      */
     public String getLongDescription() {
-        return "You are " + description + ".\n" + getExitString();
+        return "You are " + description + ".\n" + getExitString() + "\n" + getItemsDescription();
     }
 
     /**
