@@ -3,6 +3,7 @@ package cn.edu.whut.sept.zuul;
 import cn.edu.whut.sept.zuul.command.CommandHandler;
 import cn.edu.whut.sept.zuul.command.GoCommand;
 import cn.edu.whut.sept.zuul.command.HelpCommand;
+import cn.edu.whut.sept.zuul.command.LookCommand;
 import cn.edu.whut.sept.zuul.command.QuitCommand;
 
 import java.util.Collections;
@@ -24,7 +25,7 @@ public class CommandWords {
     private final Map<String, CommandHandler> commands;
 
     /**
-     * 构造命令注册表并自动注册核心内置命令（{@code go}、{@code quit}、{@code help}）.
+     * 构造命令注册表并自动注册核心内置命令（{@code go}、{@code quit}、{@code help}、{@code look}）.
      */
     public CommandWords() {
         this(true);
@@ -49,6 +50,7 @@ public class CommandWords {
         registerCommand("go", new GoCommand());
         registerCommand("quit", new QuitCommand());
         registerCommand("help", new HelpCommand());
+        registerCommand("look", new LookCommand());
     }
 
     /**
