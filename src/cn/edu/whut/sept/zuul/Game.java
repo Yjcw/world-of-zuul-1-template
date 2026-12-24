@@ -1,49 +1,77 @@
 package cn.edu.whut.sept.zuul;
 
+import cn.edu.whut.sept.zuul.command.CommandHandler;
+
+import java.io.InputStream;
+import java.io.PrintStream;
+import java.util.Random;
+
 /**
- * 该类是“World-of-Zuul”应用程序的主类.
+ * “World-of-Zuul”文本冒险游戏的主控类.
  *
- * <p>《World of Zuul》是一款简单的文本冒险游戏，用户可以在由多个房间组成的迷宫中探险。
- * 如果想开始执行这个游戏，用户需要创建 {@code Game} 类的一个实例并调用 {@link #play()} 方法。
- *
- * <p>{@code Game} 类的实例将创建并初始化所有其他核心对象：它创建所有房间并将它们连接成迷宫；
- * 它创建解析器以接收用户输入，将用户输入转换成命令对象后开始运行游戏主循环。
+ * <p>负责初始化房间迷宫、玩家对象、命令注册表与解析器，并驱动交互式主命令循环。
+ * 命令分派基于命令模式与 {@link CommandWords} 注册表实现，无需在 {@link #processCommand(Command)}
+ * 中维护任何 {@code if-else} 分支，新命令可通过 {@link #registerCommand(String, CommandHandler)}
+ * 无侵入式接入。
  *
  * @author Michael Kölling and David J. Barnes
- * @version 1.0
+ * @version 2.0
  */
 public class Game {
+    /** 持有全部合法命令及其处理器的命令注册表. */
+    private final CommandWords commandWords;
     /** 用于读取和解析玩家输入指令的命令行解析器. */
-    private Parser parser;
-    /** 玩家当前所处的房间对象. */
-    private Room currentRoom;
+    private final Parser parser;
+    /** 游戏文本输出流，支持在测试中注入自定义流以捕获输出. */
+    private final PrintStream output;
+    /** 随机数生成器，支持在测试中注入固定种子实现确定性行为. */
+    private final Random random;
+    /** 当前参与游戏的玩家实体对象. */
+    private Player player;
 
     /**
-     * 创建游戏实例并初始化内部房间地图与命令解析器.
+     * 使用默认标准输入流、标准输出流与默认随机数生成器构造游戏实例.
      */
     public Game() {
-        createRooms();
-        parser = new Parser();
+        this(System.in, System.out, new Random());
     }
 
     /**
-     * 创建所有房间对象并连接各方向的出口，构建大学校园迷宫地图.
+     * 构造支持依赖注入的游戏实例，便于自动化单元测试与集成测试.
+     *
+     * @param input  命令输入流，不可为 {@code null}.
+     * @param output 游戏输出流，不可为 {@code null}.
+     * @param random 随机数生成器，不可为 {@code null}.
+     * @throws IllegalArgumentException 当任一注入参数为 {@code null} 时抛出.
+     */
+    public Game(InputStream input, PrintStream output, Random random) {
+        if (input == null) {
+            throw new IllegalArgumentException("InputStream must not be null.");
+        }
+        if (output == null) {
+            throw new IllegalArgumentException("PrintStream must not be null.");
+        }
+        if (random == null) {
+            throw new IllegalArgumentException("Random must not be null.");
+        }
+        this.output = output;
+        this.random = random;
+        this.commandWords = new CommandWords();
+        this.parser = new Parser(commandWords, input, output);
+        createRooms();
+    }
+
+    /**
+     * 创建所有房间对象、连接各方向出口并初始化玩家起始位置.
      */
     private void createRooms() {
-        Room outside;
-        Room theater;
-        Room pub;
-        Room lab;
-        Room office;
+        Room outside = new Room("outside the main entrance of the university");
+        Room theater = new Room("in a lecture theater");
+        Room pub = new Room("in the campus pub");
+        Room lab = new Room("in a computing lab");
+        Room office = new Room("in the computing admin office");
 
-        // 创建校园中的各个房间实例
-        outside = new Room("outside the main entrance of the university");
-        theater = new Room("in a lecture theater");
-        pub = new Room("in the campus pub");
-        lab = new Room("in a computing lab");
-        office = new Room("in the computing admin office");
-
-        // 初始化各个房间的方向出口，建立双向通路
+        // 建立校园各房间之间的双向通道
         outside.setExit("east", theater);
         outside.setExit("south", lab);
         outside.setExit("west", pub);
@@ -57,119 +85,125 @@ public class Game {
 
         office.setExit("west", lab);
 
-        // 游戏初始位置设定在大学主入口外
-        currentRoom = outside;
+        // 初始化玩家对象并将其置于大学正门外起点
+        this.player = new Player(outside);
     }
 
     /**
-     * 游戏主控循环，持续读取并执行玩家命令，直到用户输入退出命令后结束程序.
+     * 游戏主控循环，持续读取并执行玩家命令，直至退出或输入流结束.
      */
     public void play() {
         printWelcome();
 
-        // 进入主命令循环：反复解析并执行指令，直至返回退出信号
         boolean finished = false;
         while (!finished) {
             Command command = parser.getCommand();
+            if (command == null) {
+                // 输入流到达末尾（EOF）时安全结束游戏循环
+                break;
+            }
             finished = processCommand(command);
         }
-        System.out.println("Thank you for playing.  Good bye.");
+        output.println("Thank you for playing.  Good bye.");
     }
 
     /**
-     * 向用户输出游戏启动时的欢迎信息及初始房间描述.
+     * 向游戏输出流打印欢迎语以及玩家当前所处房间的完整描述.
      */
     private void printWelcome() {
-        System.out.println();
-        System.out.println("Welcome to the World of Zuul!");
-        System.out.println("World of Zuul is a new, incredibly boring adventure game.");
-        System.out.println("Type 'help' if you need help.");
-        System.out.println();
-        System.out.println(currentRoom.getLongDescription());
+        output.println();
+        output.println("Welcome to the World of Zuul!");
+        output.println("World of Zuul is a new, incredibly boring adventure game.");
+        output.println("Type 'help' if you need help.");
+        output.println();
+        output.println(player.getCurrentRoom().getLongDescription());
     }
 
     /**
-     * 执行用户输入的游戏指令.
+     * 基于命令注册表分派并执行一条已解析的游戏命令.
      *
-     * <p>根据命令动词分派至相应的业务处理方法；若指令无法识别，则给出提示并继续游戏。
+     * <p>本方法通过 {@link CommandWords#getHandler(String)} 直接查表调用对应的 {@link CommandHandler}，
+     * 不包含任何命令分支判断，完全符合开闭原则（OCP）。
      *
-     * @param command 待处理的游戏指令，由解析器从用户输入内容生成.
-     * @return 如果执行的是游戏结束指令则返回 {@code true}，否则返回 {@code false}.
+     * @param command 待处理的游戏指令对象.
+     * @return 如果执行的是退出指令则返回 {@code true}，否则返回 {@code false}.
      */
-    private boolean processCommand(Command command) {
-        boolean wantToQuit = false;
-
-        // 若指令动词未知，直接提示用户并继续游戏循环
-        if (command.isUnknown()) {
-            System.out.println("I don't know what you mean...");
+    public boolean processCommand(Command command) {
+        if (command == null || command.isUnknown()) {
+            output.println("I don't know what you mean...");
             return false;
         }
 
-        // 根据命令关键字分派到具体的指令处理逻辑
-        String commandWord = command.getCommandWord();
-        if (commandWord.equals("help")) {
-            printHelp();
-        } else if (commandWord.equals("go")) {
-            goRoom(command);
-        } else if (commandWord.equals("quit")) {
-            wantToQuit = quit(command);
-        }
-        return wantToQuit;
-    }
-
-    /**
-     * 执行 {@code help} 指令，在终端打印游戏背景提示与所有可用命令列表.
-     */
-    private void printHelp() {
-        System.out.println("You are lost. You are alone. You wander");
-        System.out.println("around at the university.");
-        System.out.println();
-        System.out.println("Your command words are:");
-        parser.showCommands();
-    }
-
-    /**
-     * 执行 {@code go} 指令，尝试向当前房间的指定方向出口移动.
-     *
-     * <p>如果该方向连接了另一个房间，则更新当前位置并输出新房间描述；
-     * 若未指定方向或该方向不存在出口，则打印相应的错误提示信息。
-     *
-     * @param command 包含移动方向（第二参数）的命令对象.
-     */
-    private void goRoom(Command command) {
-        if (!command.hasSecondWord()) {
-            // 未提供方向参数时无法确定移动目标
-            System.out.println("Go where?");
-            return;
-        }
-
-        String direction = command.getSecondWord();
-
-        // 查询当前房间对应方向的相邻房间
-        Room nextRoom = currentRoom.getExit(direction);
-
-        if (nextRoom == null) {
-            System.out.println("There is no door!");
-        } else {
-            currentRoom = nextRoom;
-            System.out.println(currentRoom.getLongDescription());
-        }
-    }
-
-    /**
-     * 执行 {@code quit} 指令以结束游戏.
-     *
-     * <p>如果用户在 {@code quit} 后附加了多余参数，则视为无效退出请求并提示确认。
-     *
-     * @param command 玩家输入的退出命令对象.
-     * @return 如果确认需要退出游戏则返回 {@code true}，否则返回 {@code false}.
-     */
-    private boolean quit(Command command) {
-        if (command.hasSecondWord()) {
-            System.out.println("Quit what?");
+        CommandHandler handler = commandWords.getHandler(command.getCommandWord());
+        if (handler == null) {
+            output.println("I don't know what you mean...");
             return false;
-        } else {
-            return true;
         }
+        return handler.execute(this, command);
+    }
+
+    /**
+     * 向当前游戏实例动态注册新的命令处理器.
+     *
+     * @param commandWord 命令动词字符串.
+     * @param handler     对应的命令处理器实现.
+     */
+    public void registerCommand(String commandWord, CommandHandler handler) {
+        commandWords.registerCommand(commandWord, handler);
+    }
+
+    /**
+     * 将玩家移入指定房间并输出该房间的完整描述信息.
+     *
+     * @param nextRoom 玩家即将进入的目标房间.
+     */
+    public void enterRoom(Room nextRoom) {
+        player.setCurrentRoom(nextRoom);
+        output.println(player.getCurrentRoom().getLongDescription());
+    }
+
+    /**
+     * 获取当前游戏中的玩家对象.
+     *
+     * @return 玩家 {@link Player} 实例.
+     */
+    public Player getPlayer() {
+        return player;
+    }
+
+    /**
+     * 获取当前游戏使用的命令行解析器.
+     *
+     * @return 解析器 {@link Parser} 实例.
+     */
+    public Parser getParser() {
+        return parser;
+    }
+
+    /**
+     * 获取当前游戏关联的命令注册表.
+     *
+     * @return 命令注册表 {@link CommandWords} 实例.
+     */
+    public CommandWords getCommandWords() {
+        return commandWords;
+    }
+
+    /**
+     * 获取游戏输出流.
+     *
+     * @return 当前游戏使用的 {@link PrintStream} 输出流.
+     */
+    public PrintStream getOutput() {
+        return output;
+    }
+
+    /**
+     * 获取游戏随机数生成器.
+     *
+     * @return 当前游戏使用的 {@link Random} 实例.
+     */
+    public Random getRandom() {
+        return random;
     }
 }
