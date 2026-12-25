@@ -2,10 +2,14 @@ package cn.edu.whut.sept.zuul;
 
 import cn.edu.whut.sept.zuul.command.BackCommand;
 import cn.edu.whut.sept.zuul.command.CommandHandler;
+import cn.edu.whut.sept.zuul.command.DropCommand;
+import cn.edu.whut.sept.zuul.command.EatCommand;
 import cn.edu.whut.sept.zuul.command.GoCommand;
 import cn.edu.whut.sept.zuul.command.HelpCommand;
+import cn.edu.whut.sept.zuul.command.ItemsCommand;
 import cn.edu.whut.sept.zuul.command.LookCommand;
 import cn.edu.whut.sept.zuul.command.QuitCommand;
+import cn.edu.whut.sept.zuul.command.TakeCommand;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -26,7 +30,7 @@ public class CommandWords {
     private final Map<String, CommandHandler> commands;
 
     /**
-     * 构造命令注册表并自动注册内置游戏命令（{@code go}、{@code quit}、{@code help}、{@code look}、{@code back}）.
+     * 构造命令注册表并自动注册全部内置游戏命令.
      */
     public CommandWords() {
         this(true);
@@ -53,6 +57,10 @@ public class CommandWords {
         registerCommand("help", new HelpCommand());
         registerCommand("look", new LookCommand());
         registerCommand("back", new BackCommand());
+        registerCommand("take", new TakeCommand());
+        registerCommand("drop", new DropCommand());
+        registerCommand("items", new ItemsCommand());
+        registerCommand("eat", new EatCommand());
     }
 
     /**
