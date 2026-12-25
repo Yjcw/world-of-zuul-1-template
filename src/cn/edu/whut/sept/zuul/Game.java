@@ -1,6 +1,7 @@
 package cn.edu.whut.sept.zuul;
 
 import cn.edu.whut.sept.zuul.command.CommandHandler;
+import cn.edu.whut.sept.zuul.command.EatCommand;
 
 import java.io.InputStream;
 import java.io.PrintStream;
@@ -31,6 +32,8 @@ public class Game {
     private final Random random;
     /** 迷宫中所有已创建普通房间的列表，便于遍历查询与随机事件分配. */
     private final List<Room> rooms;
+    /** 随机放置魔法饼干的目标房间引用，便于查询与自动化测试验证. */
+    private Room cookieRoom;
     /** 当前参与游戏的玩家实体对象. */
     private Player player;
 
@@ -114,8 +117,27 @@ public class Game {
         rooms.add(lab);
         rooms.add(office);
 
+        // 借助可注入的 Random 在普通房间中随机放置一块魔法饼干
+        placeMagicCookie();
+
         // 初始化玩家对象并将其置于大学正门外起点
         this.player = new Player(outside);
+    }
+
+    /**
+     * 使用游戏随机数生成器在迷宫的某个普通房间中随机放置一块魔法饼干.
+     */
+    private void placeMagicCookie() {
+        if (rooms.isEmpty()) {
+            return;
+        }
+        int targetIndex = random.nextInt(rooms.size());
+        this.cookieRoom = rooms.get(targetIndex);
+        this.cookieRoom.addItem(new Item(
+                EatCommand.MAGIC_COOKIE_NAME,
+                "a glowing magic cookie that boosts carrying capacity",
+                1,
+                true));
     }
 
     /**
@@ -198,6 +220,15 @@ public class Game {
      */
     public List<Room> getRooms() {
         return Collections.unmodifiableList(rooms);
+    }
+
+    /**
+     * 获取初始放置魔法饼干的房间对象.
+     *
+     * @return 初始放置了 {@code cookie} 的 {@link Room} 实例.
+     */
+    public Room getCookieRoom() {
+        return cookieRoom;
     }
 
     /**
