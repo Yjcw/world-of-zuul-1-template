@@ -38,7 +38,7 @@ public class BackCommand implements CommandHandler {
 
         Player player = game.getPlayer();
         if (!player.canGoBack()) {
-            game.getOutput().println("You are already at the starting point and cannot go back further.");
+            game.getOutput().println("You cannot go back any further; there is no previous room in history.");
             return false;
         }
 
