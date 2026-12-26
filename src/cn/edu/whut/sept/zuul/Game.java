@@ -216,9 +216,13 @@ public class Game {
      * <p>普通房间会记录路径历史并停留在目标房间；{@link TransporterRoom} 则会自动触发随机传送
      * 并清空路径历史栈。
      *
-     * @param nextRoom 玩家即将进入的目标房间.
+     * @param nextRoom 玩家即将进入的目标房间，不可为 {@code null}.
+     * @throws IllegalArgumentException 当 {@code nextRoom} 为 {@code null} 时抛出.
      */
     public void enterRoom(Room nextRoom) {
+        if (nextRoom == null) {
+            throw new IllegalArgumentException("Next room must not be null.");
+        }
         Room finalRoom = nextRoom.onEnter(this);
         output.println(finalRoom.getLongDescription());
     }
