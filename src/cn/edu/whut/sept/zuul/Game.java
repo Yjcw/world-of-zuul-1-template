@@ -34,6 +34,8 @@ public class Game {
     private final List<Room> rooms;
     /** 随机放置魔法饼干的目标房间引用，便于查询与自动化测试验证. */
     private Room cookieRoom;
+    /** 大学迷宫中接入的随机传送室引用，便于查询与自动化测试验证. */
+    private TransporterRoom transporterRoom;
     /** 当前参与游戏的玩家实体对象. */
     private Player player;
 
@@ -110,12 +112,17 @@ public class Game {
         office.addItem(new Item("key", "a silver master office key", 1, true));
         office.addItem(new Item("textbook", "a thick software engineering textbook", 5, true));
 
-        // 记录所有普通房间，方便后续功能扩展与测试查询
+        // 记录所有普通房间，方便随机放置魔法饼干、配置传送室及测试查询
         rooms.add(outside);
         rooms.add(theater);
         rooms.add(pub);
         rooms.add(lab);
         rooms.add(office);
+
+        // 创建随机传送室并挂载到计算实验室南侧出口，传送目标覆盖全部普通房间
+        this.transporterRoom = new TransporterRoom(
+                "in a mysterious teleportation chamber", rooms, random);
+        lab.setExit("south", this.transporterRoom);
 
         // 借助可注入的 Random 在普通房间中随机放置一块魔法饼干
         placeMagicCookie();
@@ -204,13 +211,16 @@ public class Game {
     }
 
     /**
-     * 将玩家移入指定房间、记录访问历史并输出该房间的完整描述信息.
+     * 通过房间多态钩子 {@link Room#onEnter(Game)} 引导玩家进入指定房间，并输出最终落点描述.
+     *
+     * <p>普通房间会记录路径历史并停留在目标房间；{@link TransporterRoom} 则会自动触发随机传送
+     * 并清空路径历史栈。
      *
      * @param nextRoom 玩家即将进入的目标房间.
      */
     public void enterRoom(Room nextRoom) {
-        player.moveTo(nextRoom);
-        output.println(player.getCurrentRoom().getLongDescription());
+        Room finalRoom = nextRoom.onEnter(this);
+        output.println(finalRoom.getLongDescription());
     }
 
     /**
@@ -229,6 +239,15 @@ public class Game {
      */
     public Room getCookieRoom() {
         return cookieRoom;
+    }
+
+    /**
+     * 获取地图中接入的传送室对象.
+     *
+     * @return 迷宫中的 {@link TransporterRoom} 实例.
+     */
+    public TransporterRoom getTransporterRoom() {
+        return transporterRoom;
     }
 
     /**

@@ -203,4 +203,23 @@ public class Room {
     public Map<String, Room> getExits() {
         return Collections.unmodifiableMap(exits);
     }
+
+    /**
+     * 玩家进入当前房间时执行的领域行为钩子方法.
+     *
+     * <p>普通房间默认将玩家移动至当前房间并压入访问历史栈；
+     * 子类（如 {@link TransporterRoom}）可重写本方法以实现随机传送等多态行为，
+     * 使 {@link Game#enterRoom(Room)} 无需进行具体类型判断。
+     *
+     * @param game 当前运行的游戏上下文对象，不可为 {@code null}.
+     * @return 玩家最终停留的目标 {@link Room} 实例（普通房间返回 {@code this}）.
+     * @throws IllegalArgumentException 当 {@code game} 为 {@code null} 时抛出.
+     */
+    public Room onEnter(Game game) {
+        if (game == null) {
+            throw new IllegalArgumentException("Game must not be null.");
+        }
+        game.getPlayer().moveTo(this);
+        return this;
+    }
 }
