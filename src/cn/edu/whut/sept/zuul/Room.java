@@ -136,11 +136,11 @@ public class Room {
     /**
      * 生成当前房间内全部物品的格式化文字描述.
      *
-     * @return 若无物品则返回 {@code "Items: none"}，否则列出全部物品及其总重量.
+     * @return 若无物品则返回 {@code "Items (total weight: 0): none"}，否则列出全部物品及其总重量.
      */
     public String getItemsDescription() {
         if (items.isEmpty()) {
-            return "Items: none";
+            return "Items (total weight: 0): none";
         }
         StringBuilder builder = new StringBuilder("Items (total weight: ")
                 .append(getTotalItemWeight())
